@@ -142,8 +142,10 @@ class TypingMotion:
 
     def available(self):
         pet = self.pet
+        dock = getattr(pet, 'edge_dock', None)
         return (self.input.window and pet.isVisible() and pet.settings.get('typing_follow', True)
                 and pet.settings.get('character', 'builtin') == 'builtin'
+                and not (dock and (dock.active or dock.amount > 0.))
                 and not (pet.dragging or pet.walking or pet.throwing)
                 and pet.gate.state in ('idle', 'reaction')
                 and getattr(pet, 'mode', 'idle') in ('idle', 'reaction'))

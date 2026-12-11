@@ -81,7 +81,7 @@ class SatelliteReadabilityTests(unittest.TestCase):
         finally:b.close();b.deleteLater();APP.processEvents()
 
 class ModeTests(unittest.TestCase):
-    def setUp(self):self.b=CompactBubble();self.b.move(100,550);self.b.show();APP.processEvents()
+    def setUp(self):self.b=CompactBubble();self.b.salary_card.cfg=__import__("dataclasses").replace(self.b.salary_card.cfg,visible=False);self.b.redraw();self.b.move(100,550);self.b.show();APP.processEvents()
     def tearDown(self):self.b.size_transition.complete();self.b.close();self.b.deleteLater();APP.processEvents()
     def finish(self):self.b.size_transition.complete();APP.processEvents()
     def test_stale_auto_collapse_never_changes_minimal_into_capsule(self):

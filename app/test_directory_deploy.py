@@ -75,7 +75,10 @@ class SourceTests(unittest.TestCase):
     def test_directory_junction_is_rejected(self):
         import subprocess
         junction=self.root/'junction'
-        subprocess.run(['cmd','/c','mklink','/J',str(junction),str(self.source)],capture_output=True,check=True)
+        subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',
+                        'New-Item -ItemType Junction -Path $env:PET_TEST_JUNCTION -Target $env:PET_TEST_SOURCE -ErrorAction Stop | Out-Null'],
+                       env=dict(os.environ,PET_TEST_JUNCTION=str(junction),PET_TEST_SOURCE=str(self.source)),
+                       capture_output=True,check=True)
         try:
             with self.assertRaises(ValueError):inspect_source(junction,VERSION)
             with patch('installer.stop_existing') as stop,self.assertRaises(ValueError):deploy_directory(junction,False,self.root/'install',self.root/'data')

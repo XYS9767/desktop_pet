@@ -123,6 +123,14 @@ class DesktopPet(EnhancedPet):
             except (OSError,ValueError,KeyError):
                 self.settings['character']='builtin';self.say('角色包不可用，已恢复白龙默认素材。',6000)
         self.restore_saved_position()
+        from display_presets import DisplayPresets
+        from pet_session_recording import SessionRecording as DesktopRecording
+        self.display_presets=DisplayPresets(self,STATE_DIR/'display-presets.json')
+        self.recording=DesktopRecording(self)
+        self.recording.changed.connect(self._recording_changed)
+        self.recording.completed.connect(self._recording_completed)
+        self._recording_exit_pending=False
+        self._last_recording=None
         if self.settings['wander_home'] is None:self.remember_wander_home()
         self.next_chain=time.monotonic()+self.settings['random_interval']
         self.next_talk=time.monotonic()+random.uniform(self.settings['talk_min'],self.settings['talk_max'])
@@ -141,10 +149,20 @@ class DesktopPet(EnhancedPet):
         if monitor and sys.platform=='win32':
             from video_yield import VideoYield
             self.video_yield=VideoYield(self)
+        from pet_toolbox import Toolbox
+        self.toolbox=Toolbox(self,STATE_DIR,monitor)
         self.save_settings()
         self.schedule_animation()
         if monitor and self._materials_missing and self.settings.get('character','builtin')=='builtin' and self.settings.get('character_visible',True) and not self.material_store.card_only:
             QTimer.singleShot(400,self,self.materials.recover_local)
+
+    def dragEnterEvent(self,event):
+        urls=event.mimeData().urls()
+        if len(urls)==1 and urls[0].isLocalFile() and Path(urls[0].toLocalFile()).is_file():event.acceptProposedAction()
+    def dropEvent(self,event):
+        urls=event.mimeData().urls()
+        if len(urls)==1 and urls[0].isLocalFile():
+            event.acceptProposedAction();path=Path(urls[0].toLocalFile());QTimer.singleShot(0,self,lambda:self.toolbox.transfer(path))
 
     def poll_codex_presence(self):
         from codex_connection import is_wsl_source
@@ -606,6 +624,7 @@ class DesktopPet(EnhancedPet):
                 finally:self._priority=0;self._allow_talk_busy=False
 
     def mousePressEvent(self,event):
+        if getattr(self,'toolbox',None):self.toolbox.action_timer.stop()
         if event.button()==Qt.MouseButton.LeftButton:
             self._touch_region=None
             self.roaming.cancel()
@@ -982,11 +1001,11 @@ class DesktopPet(EnhancedPet):
             self.stop_walk();self.throwing=False;self.cancel_pointer();self.hide();self.bubble.hide();self.tick.stop();self.pause_hidden_animation()
         else:self.apply_surface_visibility()
     def card_surface_visible(self):
-        return not self._desktop_hidden and not self._fullscreen_yielded and (self.isVisible() or self._materials_missing or not self.settings.get('character_visible',True))
+        return not getattr(getattr(self,"toolbox",None),"hidden",False) and not (getattr(self,'recording',None) and self.recording.active) and not self._desktop_hidden and not self._fullscreen_yielded and (self.isVisible() or self._materials_missing or not self.settings.get('character_visible',True))
     def apply_surface_visibility(self):
         if not self._visibility_ready:return
         self.edge_dock.reconcile()
-        if self._fullscreen_yielded:
+        if self._fullscreen_yielded or getattr(getattr(self,'toolbox',None),'hidden',False) or (getattr(self,'recording',None) and self.recording.active):
             self.hide();self.bubble.hide();self.tick.stop();self.pause_hidden_animation();return
         character=not self._materials_missing and self.settings.get('character_visible',True) and not self._desktop_hidden
         if character:
@@ -1108,6 +1127,123 @@ class DesktopPet(EnhancedPet):
             '拖拽':[self.manifest['dragAnimation']] if self.manifest.get('dragAnimation') else [],
             '落地':[self.manifest['landingAnimation']] if self.manifest.get('landingAnimation') else []}
     def populate_tray(self):self.build_menu(self.tray_menu,tray=True)
+    def _select_display_preset(self,mode):
+        from PySide6.QtWidgets import QMessageBox
+        if self.recording.active or self.display_presets.selected==mode:return
+        self.cancel_pointer()
+        self.bubble.size_transition.complete()
+        try:self.display_presets.select(mode)
+        except (OSError,ValueError) as error:QMessageBox.warning(None,'场景切换失败',str(error))
+    def _select_region(self,screen):
+        from record_region import RegionPicker
+        self._region_picker=RegionPicker(screen)
+        self._region_picker.selected.connect(lambda area:self._start_recording(screen,region=area))
+        self._region_picker.show();self._region_picker.raise_();self._region_picker.activateWindow()
+    def _select_window(self):
+        from record_window import windows
+        from PySide6.QtWidgets import QInputDialog,QMessageBox
+        options=windows()
+        if not options:
+            QMessageBox.information(None,'窗口录制','没有可录制的窗口。');return
+        labels=[f'{i+1}. {title}' for i,(title,_,_) in enumerate(options)]
+        label,ok=QInputDialog.getItem(None,'窗口录制','选择窗口（最小化、关闭或改变大小会结束录制）',labels,0,False)
+        if ok:
+            _,handle,info=options[labels.index(label)]
+            self._start_recording(None,window=(handle,info))
+    def _start_recording(self,screen,region=None,window=None):
+        from PySide6.QtWidgets import QMessageBox
+        from PySide6.QtCore import QStandardPaths
+        from datetime import datetime
+        if self.recording.active:return
+        try:
+            from record_feedback import folder_for
+            folder=folder_for(STATE_DIR)
+            folder.mkdir(parents=True,exist_ok=True)
+            output=folder/datetime.now().strftime('白龙录屏-%Y%m%d-%H%M%S-%f.mp4')
+            self._record_control_screen=screen or self.screen()
+            if window is None and screen not in QApplication.screens():raise ValueError('选中的显示器已断开。')
+            self._record_region=region if isinstance(region,tuple) else None
+            self.recording.start(screen,output,region,window)
+        except (OSError,ValueError) as error:QMessageBox.warning(None,'无法开始录屏',str(error))
+    def _recording_changed(self):
+        from record_stop_control import StopControl
+        if not hasattr(self,'_stop_control'):self._stop_control=StopControl(self.recording)
+        self._stop_control.update_state(self.recording.state,getattr(self,'_record_control_screen',None))
+        from record_feedback import RegionOutline
+        state=self.recording.state
+        if state=='starting':
+            notice=getattr(self,'_saved_notice',None)
+            if notice:notice.close()
+        if state in ('paused','recording') and getattr(self,'_record_outline',None):self._record_outline.setWindowOpacity(.4 if state=='paused' else 1)
+        if state=='recording' and getattr(self,'_record_region',None) and not getattr(self,'_record_outline',None):
+            self._record_outline=RegionOutline(self._record_control_screen,self._record_region)
+        if state not in ('starting','recording','pausing','paused') and getattr(self,'_record_outline',None):
+            self._record_outline.close();self._record_outline.deleteLater();self._record_outline=None
+        if self.recording.active:
+            self.cancel_pointer();self.stop_walk();self.throwing=False
+            if self.bubble.report:self.bubble.report.hide()
+        self.apply_surface_visibility()
+        self.tray.setToolTip({'starting':'正在准备录屏','recording':'正在录屏','stopping':'正在保存录屏','verifying':'正在校验录像'}.get(self.recording.state,''))
+    def _recording_completed(self,file,error):
+        if file:self._last_recording=Path(file)
+        if not self._recording_exit_pending:
+            title='录屏完成' if file else '录屏结束'
+            message='\n'.join(filter(None,(file,error)))
+            if file:
+                from record_feedback import SavedNotice
+                self._saved_notice=SavedNotice(file,self._record_control_screen)
+                self._saved_notice.destroyed.connect(lambda:setattr(self,'_saved_notice',None))
+            elif hasattr(self.tray,'silentMessage'):self.tray.silentMessage(title,message)
+            else:self.tray.showMessage(title,message)
+        else:QTimer.singleShot(0,self,self.close)
+    def _recording_menu(self,menu):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        from display_presets import LABELS
+        presets=menu.addMenu('显示场景')
+        presets.setObjectName('display_presets')
+        for mode,label in LABELS.items():
+            action=presets.addAction(label)
+            action.setCheckable(True);action.setChecked(self.display_presets.selected==mode)
+            action.setEnabled(not self.recording.active)
+            action.triggered.connect(lambda _checked=False,key=mode:self._select_display_preset(key))
+        self._capture_menu(menu)
+    def _choose_record_folder(self):
+        from record_feedback import folder_for,save_folder
+        current=folder_for(STATE_DIR)
+        folder=QFileDialog.getExistingDirectory(None,'选择录像保存位置',str(current if current.is_dir() else current.parent))
+        if folder:
+            try:save_folder(STATE_DIR,folder)
+            except (OSError,ValueError) as exc:QMessageBox.warning(None,'无法保存目录',str(exc))
+    def _capture_menu(self,menu):
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        if sys.platform!='win32':return
+        recording=menu.addMenu('屏幕录制')
+        recording.setObjectName('screen_recording')
+        if self.recording.active:
+            if self.recording.state in ('recording','paused') and hasattr(self.recording,'pause'):
+                recording.addAction('继续录制' if self.recording.state=='paused' else '暂停录制',self.recording.pause)
+            action=recording.addAction('停止并保存' if self.recording.state not in ('stopping','verifying') else '正在保存…',self.recording.stop)
+            action.setEnabled(self.recording.state not in ('stopping','verifying'))
+        else:
+            recording.addAction('选择录像保存位置…',self._choose_record_folder)
+            system=recording.addAction('录制电脑声音（全系统）');system.setCheckable(True);system.setChecked(self.recording.system_audio)
+            system.toggled.connect(lambda enabled:setattr(self.recording,'system_audio',enabled))
+            mic=recording.addAction('同时录制麦克风')
+            mic.setCheckable(True);mic.setChecked(self.recording.microphone)
+            mic.toggled.connect(lambda enabled:setattr(self.recording,'microphone',enabled))
+            areas=recording.addMenu('区域录制 · 拖选范围')
+            recording.addAction('窗口录制…',self._select_window)
+            for screen in QApplication.screens():
+                areas.addAction(screen.name(),lambda _checked=False,target=screen:self._select_region(target))
+                label=screen.friendlyName() if hasattr(screen,'friendlyName') else screen.name()
+                recording.addAction(f'录制 {label or screen.name()}',
+                                    lambda _checked=False,target=screen:self._start_recording(target))
+        if self._last_recording and self._last_recording.is_file():
+            recording.addSeparator()
+            for label,path in (('打开录像',self._last_recording),('打开所在文件夹',self._last_recording.parent)):
+                recording.addAction(label,lambda _checked=False,target=path:QDesktopServices.openUrl(QUrl.fromLocalFile(str(target))))
     def execute_command(self,command,checked=False):
         if command.startswith('mode_'):self.bubble.set_mode(command[5:]);return
         toggles={'character':'character_visible','pin':'on_top','lock':'no_move','through':'mouse_through','bubble':'bubble','detach':'panel_detached'}
@@ -1133,11 +1269,14 @@ class DesktopPet(EnhancedPet):
         return action
     def build_menu(self,menu,tray=False):
         menu.clear()
+        if getattr(self,'toolbox',None):self.toolbox.menu(menu)
         if tray:
             for command in ('recover','visible','status','salary','settings'):self.menu_command(menu,command)
             display=menu.addMenu('显示方式');self.menu_command(display,'character');self.menu_command(display,'bubble');self.menu_command(display,'detach')
             for mode in ('auto','mini','minimal'):self.menu_command(display,'mode_'+mode)
+            self._recording_menu(menu)
             menu.addSeparator();self.menu_command(menu,'quit');return
+        self._capture_menu(menu)
         for command in ('bubble','status','salary','chat','walk'):self.menu_command(menu,command)
         desktop=menu.addMenu('桌面操作')
         for command in ('character','pin','lock','through','detach'):self.menu_command(desktop,command)
@@ -1525,6 +1664,8 @@ class DesktopPet(EnhancedPet):
         if self.settings_dialog and self.settings_dialog.isVisible():self.connectionHealthChanged.emit(value['connection_health'])
         atomic_json(path,value)
     def closeEvent(self,event):
+        if getattr(self,'recording',None) and self.recording.active:
+            self._recording_exit_pending=True;self.recording.stop();event.ignore();return
         if getattr(self,'_cleanup_job',None):
             self._cleanup_exit_pending=True;event.ignore();return
         if hasattr(self,'materials') and not self.materials.shutdown():
@@ -1544,6 +1685,7 @@ class DesktopPet(EnhancedPet):
         if hasattr(self,'updates') and not self.updates.shutdown():
             if not self._update_exit_pending:self._update_exit_pending=True;self.updates.idle.connect(self.close)
             event.ignore();return
+        if getattr(self,'toolbox',None):self.toolbox.close()
         self.gaze.timer.stop();self.typing_motion.help_timer.stop()
         self.typing_motion.input.watch(0);self.typing_motion.clear()
         self._codex_closing=True;self.codex_timer.stop();self.click_timer.stop();self.last_click=None

@@ -16,7 +16,7 @@ class IndependentTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();root=Path(self.tmp.name)
         self.patches=[patch(module+'.'+key,root/('settings.json' if key=='CONFIG' else '')) for module in ('enhanced','desktop') for key in ('CONFIG','STATE_DIR')]
         for p in self.patches:p.start()
-        self.pet=DesktopPet(monitor=False);self.pet.apply_settings(dict(wandering=False,random_actions=False));self.pet.show();APP.processEvents()
+        self.pet=DesktopPet(monitor=False);self.pet.bubble.salary_card.cfg=__import__("dataclasses").replace(self.pet.bubble.salary_card.cfg,visible=False);self.pet.bubble.redraw();self.pet.apply_settings(dict(wandering=False,random_actions=False));self.pet.show();APP.processEvents()
     def tearDown(self):
         self.pet.close();APP.processEvents()
         for p in reversed(self.patches):p.stop()

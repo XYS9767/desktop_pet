@@ -46,6 +46,7 @@ class DragPanelTests(unittest.TestCase):
                 self.assertGreaterEqual(ring.reveal.progress,progress);self.assertFalse(ring.reveal.pending)
                 self.assertTrue(b.is_island());self.assertEqual(b.bubble_mode,mode)
     def test_drag_out_in_minimal_mode_keeps_ring_and_does_not_replay_entry(self):
+        self.pet.status_timer.stop()
         p=self.pet;b=p.bubble;self.prepare('minimal');area=p.screen().availableGeometry();p.move(area.left(),area.top()+200)
         self.assertTrue(p.edge_dock.try_dock());p.edge_dock.animation.setCurrentTime(240);self.settle()
         ring=b.minimal_quota;ring.reveal.animation.setCurrentTime(620)

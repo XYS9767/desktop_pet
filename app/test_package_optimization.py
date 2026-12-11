@@ -76,7 +76,7 @@ class OptionalToolTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'ffmpeg.exe';p.write_bytes(b'test');config=Path(d)/'tools.json'
             with patch('optional_tools.settings_file',return_value=config),patch('optional_tools.subprocess.run',return_value=Mock(returncode=0,stdout=b'ffmpeg version 7')) as run:optional_tools.save_ffmpeg(p)
-            self.assertEqual(run.call_args.args[0],[str(p.resolve()),'-version']);self.assertEqual(json.loads(config.read_text()),{'ffmpeg':str(p.resolve())})
+            self.assertEqual(run.call_args.args[0],[str(p.resolve()),'-version']);self.assertEqual(json.loads(config.read_text(encoding="utf-8")),{'ffmpeg':str(p.resolve())})
     def test_wrong_executable_is_not_saved(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'bad.exe';p.write_bytes(b'test');config=Path(d)/'tools.json'

@@ -41,6 +41,8 @@ class EdgeDock(QObject):
         if not side:return False
         p.stop_walk();p.throwing=False;p.sustained.cancel();p.continuous.clear();p.gate.state='idle'
         self.side=side;self.target_amount=1.;self.temporary=False;self.drop_latched=True;self.reanchor(area)
+        typing=getattr(p,'typing_motion',None)
+        if typing:typing.clear()
         p.play(p.manifest['idle'],'idle');p.bubble.set_edge_compact(not p.settings.get('panel_detached',False))
         self._animate(1.);p.position_bubble();return True
     def reanchor(self,area=None):

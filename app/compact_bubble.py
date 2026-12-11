@@ -1184,6 +1184,7 @@ class CompactBubble(Bubble):
             baseline=self.details_tabs.content_height(1,inner)
             requested=self.details_tabs.content_height(self.details_tabs.currentIndex(),inner)
             screen=self.screen() or QApplication.primaryScreen();limit=screen.availableGeometry().height()-24
+            if self.salary_card.cfg.visible:limit=min(limit,self.expanded_height())
             owner=self.owner_pet()
             if owner and not getattr(owner,'settings',{}).get('panel_detached') and getattr(owner,'settings',{}).get('character_visible',True):
                 area=screen.availableGeometry();limit=min(limit,max(320,max(owner.y()-area.top()-8,area.bottom()-owner.y()-owner.height()-7)))

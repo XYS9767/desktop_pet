@@ -14,14 +14,14 @@ def settle(b):
 
 class LargeCardTests(unittest.TestCase):
     def setUp(self):
-        self.b=CompactBubble();self.b.windows=[dict(name='一周',remaining=39,resetsAt=time.time()+86400)]
+        self.b=CompactBubble();self.b.salary_card.cfg=__import__("dataclasses").replace(self.b.salary_card.cfg,visible=False);self.b.windows=[dict(name='一周',remaining=39,resetsAt=time.time()+86400)]
         for sid in ('a','b'):
             self.b.roster.observe(dict(session=sid,title='任务'+sid,state='working',display='正在检查界面'))
         self.b.redraw();self.b.show();settle(self.b)
     def tearDown(self):
         self.b.close();self.b.deleteLater();APP.processEvents()
     def test_shared_modules_restore_normal_size_and_identity(self):
-        b=self.b;size=b.size();live=b.live_rate_card
+        b=self.b;b.salary_card.cfg=__import__("dataclasses").replace(b.salary_card.cfg,visible=True);b.redraw();settle(b);size=b.size();live=b.live_rate_card
         b.toggle_details();settle(b)
         self.assertEqual(b.width(),360);self.assertLessEqual(b.height(),b.expanded_height());self.assertGreater(b.height(),350)
         self.assertEqual(b.status_view.rows['a'].height(),43)

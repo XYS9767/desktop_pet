@@ -663,7 +663,7 @@ class EnhancedPet(Pet):
             self.tray.setIcon(self._tray_quota_icon(window,value,valid))
             self._tray_icon_key=key
         self._tray_quota_hint=self._tray_quota_text(window,value,valid)
-        if self.tray.toolTip():self.tray.setToolTip('')
+        if self.tray.toolTip() and not (getattr(self,'recording',None) and self.recording.active):self.tray.setToolTip('')
         if hasattr(self,'tray_hover'):
             name={'一周':'周','5小时':'5小时'}.get(window.get('name'),'')
             amount=f'{value:g}%' if valid else ('待刷新' if window.get('pending') else '未知')

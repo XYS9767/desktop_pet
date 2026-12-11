@@ -20,6 +20,34 @@ class TypingTests(unittest.TestCase):
         self.motion = TypingMotion(self.owner)
         self.owner.update = Mock()
 
+    def test_keyboard_yields_to_edge_dock_and_its_reveal_transition(self):
+        pet = self.owner
+        pet.isVisible = lambda: True
+        pet.settings = {}
+        pet.dragging = pet.walking = pet.throwing = False
+        pet.gate = SimpleNamespace(state='idle')
+        pet.mode = 'idle'
+        self.motion.input.window = 1
+        for side in ('left', 'right'):
+            with self.subTest(side=side):
+                pet.edge_dock = SimpleNamespace(active=False, amount=0.)
+                self.assertTrue(self.motion.showing())
+                self.motion.apply_key(65, 'A', True, 10)
+                pet.edge_dock.active = True
+                self.assertFalse(self.motion.showing())
+                self.motion.advance()
+                self.assertFalse(self.motion.down)
+                pet.edge_dock.amount = 1.
+                self.assertFalse(self.motion.showing())
+                pet.edge_dock.amount = 0.
+                self.assertFalse(self.motion.showing())
+                pet.edge_dock.active = False
+                pet.edge_dock.amount = .5
+                self.assertFalse(self.motion.showing())
+                pet.edge_dock.amount = 0.
+                self.assertTrue(self.motion.showing())
+                self.assertEqual(self.motion.pose(11, True)[1], (0., 0.))
+
     def test_press_release_mapping(self):
         header = ctypes.sizeof(RawHeader)
         api = KeyboardActivity()

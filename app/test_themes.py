@@ -75,7 +75,7 @@ class ThemeTests(unittest.TestCase):
         r=revision();self.assertFalse(apply_theme('cyber',{}));self.assertEqual(revision(),r);plot.deleteLater()
     def test_capsule_circle_sizes_and_number_font(self):
         from island_widgets import QuotaSatellite,MinimalQuota
-        b=CompactBubble();b.windows=[dict(name='一周',remaining=73)];b.set_mode('mini');b.size_transition.complete()
+        b=CompactBubble();b.salary_card.cfg=__import__("dataclasses").replace(b.salary_card.cfg,visible=False);b.windows=[dict(name='一周',remaining=73)];b.set_mode('mini');b.size_transition.complete()
         self.assertEqual((b.width(),b.height()),(210,38))
         self.assertEqual(b.findChild(QToolButton,'island_shortcut').size(),b.findChild(QuotaSatellite).size())
         for cls in (QuotaSatellite,MinimalQuota):

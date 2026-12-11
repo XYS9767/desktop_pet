@@ -23,6 +23,7 @@ def digest(path):
 
 
 def freeze(output):
+    from imageio_ffmpeg import get_ffmpeg_exe
     output.mkdir()
     resource = output / 'version.txt'
     resource.write_text(windows_version_resource(VERSION), encoding='utf-8')
@@ -33,6 +34,9 @@ def freeze(output):
         '--onedir', '--name', 'BailongEnhanced', '--distpath', str(output / 'dist'),
         '--workpath', str(output / 'temp'), '--specpath', str(output),
         '--paths', str(app), '--exclude-module', 'imageio_ffmpeg',
+        '--add-data', str(app / 'reminder_chimes') + ':reminder_chimes',
+        '--add-data', str(app / 'petwait.ps1') + ':.',
+        '--add-binary', get_ffmpeg_exe() + ':recording',
         str(app / 'enhanced.py'),
     ], cwd=ROOT, check=True)
     return output / 'dist/BailongEnhanced'
@@ -80,4 +84,3 @@ if __name__ == '__main__':
     stage(folder, args.base.resolve())
     smoke(folder)
     print(folder)
-

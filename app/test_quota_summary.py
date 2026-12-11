@@ -121,7 +121,7 @@ class QuotaCardTests(unittest.TestCase):
 
 class QuotaBubbleTests(unittest.TestCase):
     def setUp(self):
-        self.b=CompactBubble();self.b.windows=[dict(name='一周',remaining=73,resetsAt=time.time()+86400)]
+        self.b=CompactBubble();self.b.salary_card.cfg=__import__("dataclasses").replace(self.b.salary_card.cfg,visible=False);self.b.windows=[dict(name='一周',remaining=73,resetsAt=time.time()+86400)]
         now=datetime.now();today=now.strftime('%Y-%m-%d')
         self.b.token_snapshot=dict(month=now.strftime('%Y-%m'),days={today:250000},total=250000)
         self.b.status='正在编辑文件';self.b.redraw();self.b.show();drain()

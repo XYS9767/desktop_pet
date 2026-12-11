@@ -33,7 +33,7 @@ class BubbleTests(unittest.TestCase):
         b.message('测试自动台词',speech=True);b.redraw()
         self.assertEqual(b.status_view.text(),'测试自动台词');self.assertEqual(len(b.status_indicator.unread),1)
         b.set_activity_text('完成');self.assertEqual(len(b.status_indicator.unread),1)
-    def setUp(self):self.bubble=CompactBubble();self.bubble.status='正在检查代码';self.bubble.heading='Codex · 处理中'
+    def setUp(self):self.bubble=CompactBubble();self.bubble.salary_card.cfg=__import__("dataclasses").replace(self.bubble.salary_card.cfg,visible=False);self.bubble.redraw();self.bubble.status='正在检查代码';self.bubble.heading='Codex · 处理中'
     def tearDown(self):self.bubble.close();self.bubble.deleteLater();settle()
     def test_single_quota_uses_adjacent_default_token_chart(self):
         self.bubble.windows=[dict(name='一周',remaining=87,resetsAt=time.time()+86400)]
